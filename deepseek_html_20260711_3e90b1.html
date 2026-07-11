@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>مصروفي · إدارة الأموال</title>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (XLSX) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    /* === الأنماط الأساسية === */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+    body {
+      background: linear-gradient(145deg, #f7f9fc 0%, #eef2f7 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px;
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark-mode {
+      background: #1a1e26;
+      color: #e8edf2;
+    }
+    body.dark-mode .app-container {
+      background: rgba(30, 36, 48, 0.85);
+      backdrop-filter: blur(12px);
+      border-color: rgba(255,255,255,0.08);
+    }
+    body.dark-mode .balance-card { background: linear-gradient(135deg, #2a3f52, #1a2c3b); }
+    body.dark-mode .btn { background: #2d3748; color: #e8edf2; border-color: rgba(255,255,255,0.05); }
+    body.dark-mode .btn-income { background: #1f4a3a; color: #a0e0b0; }
+    body.dark-mode .btn-expense { background: #5a2e2e; color: #f0b0b0; }
+    body.dark-mode .transaction-list li { background: #2a3344; border-color: rgba(255,255,255,0.05); color: #e8edf2; }
+    body.dark-mode .filter-row select, body.dark-mode .form-group input, body.dark-mode .form-group select,
+    body.dark-mode .search-filter-row input[type="text"], body.dark-mode .search-filter-row select,
+    body.dark-mode .settings-row select, body.dark-mode .settings-row input[type="number"] {
+      background: #2d3748; border-color: #4a5568; color: #e8edf2;
+    }
+    body.dark-mode .chart-card { background: rgba(30, 36, 48, 0.7); border-color: rgba(255,255,255,0.05); }
+    body.dark-mode .modal-card { background: #2a3344; color: #e8edf2; }
+    body.dark-mode .modal-card h2 { color: #e8edf2; }
+    body.dark-mode .btn-cancel { background: #3d4a5e; color: #e8edf2; }
+    body.dark-mode .btn-confirm { background: #2b6f9e; color: white; }
+    body.dark-mode .ie-item { background: rgba(255,255,255,0.05); }
+    body.dark-mode .tx-meta { color: #a0b8cc; }
+    body.dark-mode .tx-desc { color: #e8edf2; }
+    body.dark-mode .tx-actions button:hover { background: rgba(255,255,255,0.06); }
+    body.dark-mode .budget-row { color: #c0d0e0; }
+    body.dark-mode .budget-bar { background: #3a4558; }
+    body.dark-mode .empty-state { color: #a0b8cc; background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.05); }
+    body.dark-mode .footer-note { color: #8aa8c0; border-color: rgba(255,255,255,0.05); }
+    body.dark-mode .export-import-row .btn { background: #2d3748; color: #e8edf2; }
+    body.dark-mode .export-import-row .btn:hover { background: #3d4a5e; }
+    body.dark-mode .goal-item { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.03); }
+    body.dark-mode .goal-row .goal-name { color: #e0e8f0; }
+    body.dark-mode .savings-goals-header h4 { color: #d0dce8; }
+    body.dark-mode .settings-row { border-bottom-color: rgba(255,255,255,0.05); }
+    body.dark-mode .settings-row .label { color: #c0d0e0; }
+    body.dark-mode .settings-row .btn-danger { background: #5a2e2e; color: #f0b0b0; }
+    body.dark-mode .settings-row .btn-danger:hover { background: #7a3e3e; }
+    body.dark-mode .header-actions .btn-icon-only { color: #e8edf2; }
+    body.dark-mode .header-actions .btn-icon-only:hover { background: rgba(255,255,255,0.05); }
+    body.dark-mode h1 { color: #e8edf2; }
+    body.dark-mode h1 small { color: #9abbd0; background: rgba(60,130,200,0.15); }
+    body.dark-mode .transactions-header h3 { color: #e0e8f0; }
+    body.dark-mode .transactions-header .count { background: rgba(255,255,255,0.05); color: #a0b8cc; }
+    body.dark-mode .chart-card h4 { color: #d0dce8; }
+    body.dark-mode .tx-icon.income { background: #1f4a3a; color: #a0e0b0; }
+    body.dark-mode .tx-icon.expense { background: #5a2e2e; color: #f0b0b0; }
+    body.dark-mode .tx-amount.income { color: #7bde9b; }
+    body.dark-mode .tx-amount.expense { color: #fba6a6; }
+    body.dark-mode .transaction-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); }
+    body.dark-mode .transaction-list::-webkit-scrollbar-thumb { background: #4a5a70; }
+    body.dark-mode .savings-goals-header .btn-add-goal { border-color: #5a8ab0; color: #5a8ab0; }
+    body.dark-mode .savings-goals-header .btn-add-goal:hover { background: #5a8ab0; color: white; }
+
+    .app-container {
+      max-width: 480px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 48px 48px 32px 32px;
+      box-shadow: 0 20px 40px rgba(0, 20, 30, 0.12), 0 8px 24px rgba(0, 0, 0, 0.05);
+      padding: 24px 20px 32px;
+      transition: all 0.2s ease;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+    }
+
+    /* رأس الصفحة */
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #0b2a3e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.5px;
+    }
+    h1 small {
+      font-size: 16px;
+      font-weight: 400;
+      color: #3a5f7a;
+      margin-right: 8px;
+      background: rgba(60, 130, 200, 0.08);
+      padding: 0 12px;
+      border-radius: 40px;
+      line-height: 1.6;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .header-actions .btn-icon-only {
+      background: transparent;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 40px;
+      transition: 0.15s;
+      color: #1f3d51;
+    }
+    .header-actions .btn-icon-only:hover { background: rgba(0,0,0,0.05); }
+
+    /* بطاقة الرصيد */
+    .balance-card {
+      background: linear-gradient(135deg, #1a3a4f, #0f2a3b);
+      border-radius: 32px;
+      padding: 24px 20px 20px;
+      margin: 16px 0 20px;
+      color: white;
+      box-shadow: 0 10px 18px rgba(10, 40, 60, 0.25);
+    }
+    .balance-label {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      color: rgba(255, 255, 255, 0.7);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .balance-number {
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1.1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      letter-spacing: -1px;
+    }
+    .balance-number .currency-symbol {
+      font-size: 24px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.6);
+      margin-right: 6px;
+    }
+    .income-expense-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 16px;
+      gap: 12px;
+    }
+    .ie-item {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(4px);
+      border-radius: 24px;
+      padding: 12px 8px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .ie-item .label {
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.6);
+      letter-spacing: 0.2px;
+    }
+    .ie-item .value {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .value.income { color: #7bde9b; }
+    .value.expense { color: #fba6a6; }
+
+    /* لوحة التحكم السريعة */
+    .quick-dashboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .quick-dashboard .stat-box {
+      background: rgba(255,255,255,0.5);
+      border-radius: 20px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid rgba(0,0,0,0.02);
+      backdrop-filter: blur(4px);
+    }
+    body.dark-mode .quick-dashboard .stat-box {
+      background: rgba(255,255,255,0.05);
+      border-color: rgba(255,255,255,0.03);
+    }
+    .quick-dashboard .stat-box .label {
+      font-size: 11px;
+      color: #6b8a9f;
+      font-weight: 500;
+    }
+    body.dark-mode .quick-dashboard .stat-box .label { color: #a0b8cc; }
+    .quick-dashboard .stat-box .value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1f3d51;
+      margin-top: 2px;
+    }
+    body.dark-mode .quick-dashboard .stat-box .value { color: #e0e8f0; }
+    .quick-dashboard .stat-box .value.income { color: #1d7a44; }
+    .quick-dashboard .stat-box .value.expense { color: #b13e3e; }
+    body.dark-mode .quick-dashboard .stat-box .value.income { color: #7bde9b; }
+    body.dark-mode .quick-dashboard .stat-box .value.expense { color: #fba6a6; }
+
+    /* الميزانية وأهداف الادخار */
+    .budget-section { margin: 12px 0 16px; }
+    .budget-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      color: #1f3d51;
+    }
+    .budget-row .budget-label { font-weight: 500; }
+    .budget-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(0,0,0,0.08);
+      border-radius: 20px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .budget-bar .fill {
+      height: 100%;
+      border-radius: 20px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+    .budget-bar .fill.success { background: #7bde9b; }
+    .budget-bar .fill.warning { background: #fba6a6; }
+    .budget-bar .fill.danger { background: #e74c3c; }
+
+    .savings-goals-section { margin: 16px 0 12px; }
+    .savings-goals-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .savings-goals-header h4 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #153142;
+    }
+    .savings-goals-header .btn-add-goal {
+      background: transparent;
+      border: 1px solid #1f6f9e;
+      color: #1f6f9e;
+      border-radius: 40px;
+      padding: 4px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .savings-goals-header .btn-add-goal:hover {
+      background: #1f6f9e;
+      color: white;
+    }
+    .goal-item {
+      background: rgba(255,255,255,0.5);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(0,0,0,0.02);
+    }
+    .goal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .goal-row .goal-name { font-weight: 500; color: #1f3a4b; }
+    .goal-row .goal-amount { font-weight: 600; color: #1f6f9e; }
+    .goal-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(0,0,0,0.06);
+      border-radius: 20px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .goal-bar .goal-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7bde9b, #4bc0c0);
+      border-radius: 20px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+    .goal-item .goal-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .goal-item .goal-actions button {
+      background: transparent;
+      border: none;
+      font-size: 14px;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: 0.15s;
+      color: inherit;
+    }
+    .goal-item .goal-actions button:hover { opacity: 1; }
+
+    /* المساعد المالي */
+    .financial-assistant {
+      background: rgba(255,255,255,0.6);
+      border-radius: 20px;
+      padding: 14px 16px;
+      margin: 12px 0 16px;
+      border-right: 4px solid #1f6f9e;
+      backdrop-filter: blur(4px);
+    }
+    body.dark-mode .financial-assistant {
+      background: rgba(255,255,255,0.05);
+      border-right-color: #5a8ab0;
+    }
+    .financial-assistant .tip-icon { font-size: 20px; margin-left: 8px; }
+    .financial-assistant .tip-text {
+      font-size: 14px;
+      color: #1f3d51;
+      line-height: 1.5;
+    }
+    body.dark-mode .financial-assistant .tip-text { color: #d0dce8; }
+
+    /* أزرار الإجراءات */
+    .action-grid {
+      display: flex;
+      gap: 12px;
+      margin: 20px 0 18px;
+    }
+    .btn {
+      flex: 1;
+      padding: 14px 8px;
+      border: none;
+      border-radius: 60px;
+      font-weight: 600;
+      font-size: 16px;
+      background: white;
+      color: #1f3d51;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.02), 0 2px 4px rgba(0, 20, 30, 0.04);
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      border: 1px solid rgba(0,0,0,0.02);
+      letter-spacing: 0.3px;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-income { background: #d5f0e0; color: #0a4b2a; }
+    .btn-expense { background: #fde2e2; color: #8f2a2a; }
+    .btn-icon { font-size: 20px; line-height: 1; }
+
+    /* البحث والفلتر */
+    .search-filter-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .search-filter-row input[type="text"] {
+      flex: 2;
+      padding: 10px 16px;
+      border-radius: 40px;
+      border: 1px solid #d9e2ea;
+      background: #f8fafd;
+      font-size: 14px;
+      outline: none;
+      min-width: 120px;
+      transition: 0.15s;
+    }
+    .search-filter-row input[type="text"]:focus {
+      border-color: #1f6f9e;
+      box-shadow: 0 0 0 3px rgba(30, 100, 160, 0.1);
+    }
+    .search-filter-row select {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 40px;
+      border: 1px solid #d9e2ea;
+      background: #f8fafd;
+      font-size: 14px;
+      outline: none;
+      min-width: 100px;
+      transition: 0.15s;
+    }
+    .search-filter-row select:focus {
+      border-color: #1f6f9e;
+      box-shadow: 0 0 0 3px rgba(30, 100, 160, 0.1);
+    }
+
+    /* قائمة المعاملات */
+    .transactions-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 20px 0 10px 0;
+      padding: 0 4px;
+    }
+    .transactions-header h3 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #153142;
+    }
+    .transactions-header .count {
+      font-size: 14px;
+      color: #5f7e95;
+      background: rgba(0,0,0,0.03);
+      padding: 2px 12px;
+      border-radius: 30px;
+    }
+    .transaction-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+    .transaction-list li {
+      background: white;
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+      border: 1px solid rgba(0, 0, 0, 0.02);
+      transition: all 0.15s ease;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tx-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 2;
+      min-width: 0;
+    }
+    .tx-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .tx-icon.income { background: #dff0e6; color: #0f6d3a; }
+    .tx-icon.expense { background: #fce8e8; color: #b13e3e; }
+    .tx-desc-group {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .tx-desc {
+      font-weight: 600;
+      color: #1f3a4b;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-meta {
+      font-size: 11px;
+      color: #6b8a9f;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .tx-meta .category {
+      background: rgba(0,0,0,0.04);
+      padding: 0 8px;
+      border-radius: 30px;
+    }
+    .tx-amount {
+      font-weight: 700;
+      font-size: 16px;
+      margin-left: 4px;
+      flex-shrink: 0;
+    }
+    .tx-amount.income { color: #1d7a44; }
+    .tx-amount.expense { color: #b13e3e; }
+    .tx-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tx-actions button {
+      background: transparent;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 30px;
+      opacity: 0.6;
+      transition: 0.15s;
+      color: inherit;
+    }
+    .tx-actions button:hover { opacity: 1; background: rgba(0,0,0,0.04); }
+    .empty-state {
+      text-align: center;
+      padding: 32px 12px;
+      color: #5a7b90;
+      background: rgba(255,255,255,0.3);
+      border-radius: 60px;
+      font-size: 15px;
+      border: 1px dashed rgba(0,0,0,0.04);
+    }
+
+    /* الرسوم البيانية */
+    .charts-section {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .chart-card {
+      background: rgba(255,255,255,0.6);
+      backdrop-filter: blur(4px);
+      border-radius: 32px;
+      padding: 16px 12px 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+    .chart-card h4 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1a3a4f;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .chart-wrapper {
+      position: relative;
+      height: 160px;
+      max-width: 100%;
+    }
+    .chart-wrapper.bar-chart { height: 160px; }
+
+    /* أزرار التصدير والاستيراد */
+    .export-import-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 16px 0 8px;
+    }
+    .export-import-row .btn {
+      flex: 1;
+      padding: 10px 6px;
+      font-size: 13px;
+      background: #eef2f7;
+      color: #1f3d51;
+      border: 1px solid rgba(0,0,0,0.03);
+      min-width: 60px;
+    }
+    .export-import-row .btn:hover { background: #dce3ec; }
+
+    /* المودال العام */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 20, 30, 0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 400px;
+      border-radius: 48px;
+      padding: 28px 24px 32px;
+      box-shadow: 0 40px 60px rgba(0, 0, 0, 0.2);
+      transform: scale(0.96);
+      transition: transform 0.25s ease;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-overlay.open .modal-card { transform: scale(1); }
+    .modal-card h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #0b2a3e;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1b3f55;
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 40px;
+      border: 1px solid #d9e2ea;
+      background: #f8fafd;
+      font-size: 16px;
+      transition: border 0.15s ease;
+      outline: none;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: #1f6f9e;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(30, 100, 160, 0.1);
+    }
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .modal-actions .btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 60px;
+      font-weight: 600;
+      border: none;
+      font-size: 16px;
+    }
+    .btn-confirm { background: #1f5f82; color: white; box-shadow: 0 4px 10px rgba(20, 70, 110, 0.2); }
+    .btn-cancel { background: #f0f3f7; color: #1f4058; }
+
+    /* شاشة الإعدادات */
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+    .settings-row .label {
+      font-size: 15px;
+      font-weight: 500;
+      color: #1b3f55;
+    }
+    .settings-row .control {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .settings-row select,
+    .settings-row input[type="number"] {
+      padding: 8px 14px;
+      border-radius: 40px;
+      border: 1px solid #d9e2ea;
+      background: #f8fafd;
+      font-size: 14px;
+      outline: none;
+      width: 120px;
+      transition: 0.15s;
+    }
+    .settings-row select:focus,
+    .settings-row input[type="number"]:focus {
+      border-color: #1f6f9e;
+      box-shadow: 0 0 0 3px rgba(30, 100, 160, 0.1);
+    }
+    .settings-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #1f6f9e;
+      cursor: pointer;
+    }
+    .settings-row .btn-danger {
+      background: #fde2e2;
+      color: #8f2a2a;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 40px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .settings-row .btn-danger:hover { background: #f5c8c8; }
+
+    /* العمليات المتكررة */
+    .recurring-section {
+      margin: 12px 0 16px;
+    }
+    .recurring-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .recurring-header h4 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #153142;
+    }
+    body.dark-mode .recurring-header h4 { color: #d0dce8; }
+    .recurring-header .btn-add-recurring {
+      background: transparent;
+      border: 1px solid #1f6f9e;
+      color: #1f6f9e;
+      border-radius: 40px;
+      padding: 4px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .recurring-header .btn-add-recurring:hover {
+      background: #1f6f9e;
+      color: white;
+    }
+    body.dark-mode .recurring-header .btn-add-recurring {
+      border-color: #5a8ab0;
+      color: #5a8ab0;
+    }
+    body.dark-mode .recurring-header .btn-add-recurring:hover {
+      background: #5a8ab0;
+      color: white;
+    }
+    .recurring-item {
+      background: rgba(255,255,255,0.4);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(0,0,0,0.02);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    body.dark-mode .recurring-item {
+      background: rgba(255,255,255,0.05);
+      border-color: rgba(255,255,255,0.03);
+    }
+    .recurring-item .info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .recurring-item .info .title {
+      font-weight: 500;
+      color: #1f3a4b;
+    }
+    body.dark-mode .recurring-item .info .title { color: #e0e8f0; }
+    .recurring-item .info .detail {
+      font-size: 12px;
+      color: #6b8a9f;
+    }
+    body.dark-mode .recurring-item .info .detail { color: #a0b8cc; }
+    .recurring-item .actions button {
+      background: transparent;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: 0.15s;
+      color: inherit;
+      padding: 0 4px;
+    }
+    .recurring-item .actions button:hover { opacity: 1; }
+
+    /* صفحة الإحصائيات المتقدمة */
+    .stats-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 16px 0 12px;
+      flex-wrap: wrap;
+    }
+    .stats-tabs button {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 40px;
+      background: rgba(255,255,255,0.5);
+      font-weight: 600;
+      font-size: 14px;
+      color: #1f3d51;
+      cursor: pointer;
+      transition: 0.15s;
+      border: 1px solid transparent;
+    }
+    body.dark-mode .stats-tabs button {
+      background: rgba(255,255,255,0.05);
+      color: #d0dce8;
+    }
+    .stats-tabs button.active {
+      background: #1f6f9e;
+      color: white;
+      border-color: #1f6f9e;
+    }
+    body.dark-mode .stats-tabs button.active {
+      background: #2b6f9e;
+      border-color: #2b6f9e;
+      color: white;
+    }
+    .stats-chart-container {
+      margin-top: 12px;
+    }
+    .stats-chart-container .chart-wrapper {
+      height: 200px;
+    }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: #6d8b9e;
+      letter-spacing: 0.3px;
+      border-top: 1px solid rgba(0,0,0,0.02);
+      padding-top: 16px;
+    }
+    .transaction-list::-webkit-scrollbar { width: 4px; }
+    .transaction-list::-webkit-scrollbar-track { background: rgba(0,0,0,0.02); border-radius: 10px; }
+    .transaction-list::-webkit-scrollbar-thumb { background: #b3c9d8; border-radius: 10px; }
+
+    @media (max-width: 420px) {
+      .app-container { padding: 16px; }
+      .balance-number { font-size: 36px; }
+      .search-filter-row input[type="text"] { min-width: 80px; }
+      .settings-row .control { flex-wrap: wrap; }
+      .quick-dashboard { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-container" id="app">
+  <!-- رأس الصفحة -->
+  <div class="header-row">
+    <h1>مصروفي <small>دفتر</small></h1>
+    <div class="header-actions">
+      <button class="btn-icon-only" id="settingsToggle" title="الإعدادات">⚙️</button>
+      <button class="btn-icon-only" id="darkModeToggle" title="الوضع الليلي">🌙</button>
+    </div>
+  </div>
+
+  <!-- بطاقة الرصيد -->
+  <div class="balance-card">
+    <div class="balance-label">الرصيد الحالي</div>
+    <div class="balance-number">
+      <span class="currency-symbol" id="currencySymbol">ج.م</span>
+      <span id="balanceDisplay">0</span>
+    </div>
+    <div class="income-expense-row">
+      <div class="ie-item"><div class="label">إجمالي الدخل</div><div class="value income" id="totalIncome">0</div></div>
+      <div class="ie-item"><div class="label">إجمالي المصروف</div><div class="value expense" id="totalExpense">0</div></div>
+    </div>
+  </div>
+
+  <!-- لوحة التحكم السريعة -->
+  <div class="quick-dashboard" id="quickDashboard">
+    <div class="stat-box"><div class="label">مصروفات اليوم</div><div class="value expense" id="todayExpense">0</div></div>
+    <div class="stat-box"><div class="label">مصروفات الأسبوع</div><div class="value expense" id="weekExpense">0</div></div>
+    <div class="stat-box"><div class="label">مصروفات الشهر</div><div class="value expense" id="monthExpense">0</div></div>
+    <div class="stat-box"><div class="label">أعلى تصنيف صرف</div><div class="value" id="topCategory" style="font-size:16px;">-</div></div>
+    <div class="stat-box" style="grid-column: span 2;"><div class="label">متوسط الصرف اليومي (الشهر)</div><div class="value" id="avgDailyExpense">0</div></div>
+  </div>
+
+  <!-- المساعد المالي -->
+  <div class="financial-assistant" id="financialAssistant">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span class="tip-icon">💡</span>
+      <span class="tip-text" id="assistantTip">أنفقت 35% من ميزانيتك على الطعام هذا الشهر. حاول تقليل المصروفات غير الضرورية.</span>
+    </div>
+  </div>
+
+  <!-- الميزانية الشهرية -->
+  <div class="budget-section" id="budgetSection">
+    <div class="budget-row">
+      <span class="budget-label">📆 الميزانية الشهرية</span>
+      <span id="budgetStatus">0%</span>
+    </div>
+    <div class="budget-bar">
+      <div class="fill" id="budgetFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- أهداف الادخار -->
+  <div class="savings-goals-section" id="savingsGoalsSection">
+    <div class="savings-goals-header">
+      <h4>🎯 أهداف الادخار</h4>
+      <button class="btn-add-goal" id="addGoalBtn">+ إضافة هدف</button>
+    </div>
+    <div id="goalsList"></div>
+  </div>
+
+  <!-- العمليات المتكررة -->
+  <div class="recurring-section" id="recurringSection">
+    <div class="recurring-header">
+      <h4>🔄 عمليات متكررة</h4>
+      <button class="btn-add-recurring" id="addRecurringBtn">+ إضافة</button>
+    </div>
+    <div id="recurringList"></div>
+  </div>
+
+  <!-- أزرار الإضافة -->
+  <div class="action-grid">
+    <button class="btn btn-income" id="addIncomeBtn"><span class="btn-icon">+</span> دخل</button>
+    <button class="btn btn-expense" id="addExpenseBtn"><span class="btn-icon">−</span> مصروف</button>
+  </div>
+
+  <!-- البحث والفلتر -->
+  <div class="search-filter-row">
+    <input type="text" id="searchInput" placeholder="🔍 بحث في الوصف أو التصنيف..." />
+    <select id="categoryFilter">
+      <option value="all">جميع التصنيفات</option>
+      <option value="🍔 أكل">🍔 أكل</option>
+      <option value="🚗 مواصلات">🚗 مواصلات</option>
+      <option value="🛒 تسوق">🛒 تسوق</option>
+      <option value="🏠 فواتير">🏠 فواتير</option>
+      <option value="💼 راتب">💼 راتب</option>
+      <option value="💵 عمل حر">💵 عمل حر</option>
+      <option value="🎁 أخرى">🎁 أخرى</option>
+    </select>
+  </div>
+
+  <!-- قائمة المعاملات -->
+  <div class="transactions-header">
+    <h3>آخر العمليات</h3>
+    <span class="count" id="txCount">0</span>
+  </div>
+  <ul class="transaction-list" id="transactionList">
+    <li class="empty-state">لا توجد معاملات بعد</li>
+  </ul>
+
+  <!-- أزرار التصدير والاستيراد -->
+  <div class="export-import-row">
+    <button class="btn" id="exportExcelBtn">📊 Excel</button>
+    <button class="btn" id="exportPdfBtn">📄 PDF</button>
+    <button class="btn" id="exportJsonBtn">💾 JSON</button>
+    <button class="btn" id="importJsonBtn">📂 استيراد</button>
+    <input type="file" id="jsonFileInput" accept=".json" style="display:none">
+  </div>
+
+  <!-- الرسوم البيانية الأساسية -->
+  <div class="charts-section">
+    <div class="chart-card">
+      <h4>📊 توزيع المصروفات</h4>
+      <div class="chart-wrapper"><canvas id="pieChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h4>📊 الدخل مقابل المصروف</h4>
+      <div class="chart-wrapper bar-chart"><canvas id="barChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- صفحة الإحصائيات المتقدمة -->
+  <div style="margin-top:24px;">
+    <h4 style="color:#153142; font-size:18px; margin-bottom:8px;">📈 إحصائيات متقدمة</h4>
+    <div class="stats-tabs" id="statsTabs">
+      <button class="active" data-period="daily">يومي</button>
+      <button data-period="weekly">أسبوعي</button>
+      <button data-period="monthly">شهري</button>
+      <button data-period="yearly">سنوي</button>
+    </div>
+    <div class="stats-chart-container">
+      <div class="chart-wrapper" style="height:200px;"><canvas id="statsChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="footer-note">جميع البيانات محفوظة محلياً 🔒</div>
+</div>
+
+<!-- مودال الإضافة والتعديل -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-card">
+    <h2 id="modalTitle">إضافة دخل</h2>
+    <div class="form-group">
+      <label for="txDesc">الوصف</label>
+      <input type="text" id="txDesc" placeholder="مثال: راتب، فواتير..." />
+    </div>
+    <div class="form-group">
+      <label for="txCategory">التصنيف</label>
+      <select id="txCategory">
+        <option value="🍔 أكل">🍔 أكل</option>
+        <option value="🚗 مواصلات">🚗 مواصلات</option>
+        <option value="🛒 تسوق">🛒 تسوق</option>
+        <option value="🏠 فواتير">🏠 فواتير</option>
+        <option value="💼 راتب">💼 راتب</option>
+        <option value="💵 عمل حر">💵 عمل حر</option>
+        <option value="🎁 أخرى">🎁 أخرى</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="txAmount">المبلغ</label>
+      <input type="number" id="txAmount" placeholder="0.00" min="0.01" step="0.01" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="modalCancel">إلغاء</button>
+      <button class="btn btn-confirm" id="modalConfirm">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال الإعدادات -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-card" style="max-width:420px;">
+    <h2>⚙️ الإعدادات</h2>
+    <div class="settings-row">
+      <span class="label">💱 العملة</span>
+      <div class="control">
+        <select id="settingsCurrency">
+          <option value="ج.م">جنيه مصري (ج.م)</option>
+          <option value="$">دولار أمريكي ($)</option>
+          <option value="ر.س">ريال سعودي (ر.س)</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="label">📆 الميزانية الشهرية</span>
+      <div class="control">
+        <input type="number" id="settingsBudget" placeholder="0" min="0" step="100" style="width:120px;" />
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="label">🌙 الوضع الليلي</span>
+      <div class="control">
+        <input type="checkbox" id="settingsDarkMode" />
+      </div>
+    </div>
+    <div class="settings-row" style="border-bottom:none; padding-bottom:4px;">
+      <span class="label">🗑️ حذف جميع البيانات</span>
+      <div class="control">
+        <button class="btn-danger" id="clearAllDataBtn">حذف الكل</button>
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:20px;">
+      <button class="btn btn-cancel" id="settingsCancel">إلغاء</button>
+      <button class="btn btn-confirm" id="settingsSave">حفظ الإعدادات</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال أهداف الادخار -->
+<div class="modal-overlay" id="goalModal">
+  <div class="modal-card">
+    <h2 id="goalModalTitle">إضافة هدف ادخار</h2>
+    <div class="form-group">
+      <label for="goalName">اسم الهدف</label>
+      <input type="text" id="goalName" placeholder="مثال: سيارة جديدة" />
+    </div>
+    <div class="form-group">
+      <label for="goalTarget">المبلغ المستهدف</label>
+      <input type="number" id="goalTarget" placeholder="0.00" min="0.01" step="0.01" />
+    </div>
+    <div class="form-group">
+      <label for="goalSaved">المبلغ المدخر حالياً</label>
+      <input type="number" id="goalSaved" placeholder="0.00" min="0" step="0.01" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="goalCancel">إلغاء</button>
+      <button class="btn btn-confirm" id="goalConfirm">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال العمليات المتكررة -->
+<div class="modal-overlay" id="recurringModal">
+  <div class="modal-card">
+    <h2 id="recurringModalTitle">إضافة عملية متكررة</h2>
+    <div class="form-group">
+      <label for="recDesc">الوصف</label>
+      <input type="text" id="recDesc" placeholder="مثال: راتب، إيجار" />
+    </div>
+    <div class="form-group">
+      <label for="recCategory">التصنيف</label>
+      <select id="recCategory">
+        <option value="🍔 أكل">🍔 أكل</option>
+        <option value="🚗 مواصلات">🚗 مواصلات</option>
+        <option value="🛒 تسوق">🛒 تسوق</option>
+        <option value="🏠 فواتير">🏠 فواتير</option>
+        <option value="💼 راتب">💼 راتب</option>
+        <option value="💵 عمل حر">💵 عمل حر</option>
+        <option value="🎁 أخرى">🎁 أخرى</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="recAmount">المبلغ</label>
+      <input type="number" id="recAmount" placeholder="0.00" min="0.01" step="0.01" />
+    </div>
+    <div class="form-group">
+      <label for="recType">النوع</label>
+      <select id="recType">
+        <option value="income">دخل</option>
+        <option value="expense">مصروف</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="recFrequency">التكرار</label>
+      <select id="recFrequency">
+        <option value="daily">يومي</option>
+        <option value="weekly">أسبوعي</option>
+        <option value="monthly">شهري</option>
+        <option value="yearly">سنوي</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="recStartDate">تاريخ البدء</label>
+      <input type="date" id="recStartDate" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="recurringCancel">إلغاء</button>
+      <button class="btn btn-confirm" id="recurringConfirm">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    'use strict';
+
+    // ============================================================
+    // 1. النموذج (Model)
+    // ============================================================
+    let transactions = [];
+    let savingsGoals = [];
+    let recurringItems = [];
+    let currentType = 'income';
+    let editingId = null;
+    let editingGoalId = null;
+    let editingRecurringId = null;
+    let currency = 'ج.م';
+    let monthlyBudget = 0;
+    let darkMode = false;
+
+    // ============================================================
+    // 2. عناصر DOM الرئيسية
+    // ============================================================
+    const balanceEl = document.getElementById('balanceDisplay');
+    const currencySymbolEl = document.getElementById('currencySymbol');
+    const totalIncomeEl = document.getElementById('totalIncome');
+    const totalExpenseEl = document.getElementById('totalExpense');
+    const txListEl = document.getElementById('transactionList');
+    const txCountEl = document.getElementById('txCount');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const searchInput = document.getElementById('searchInput');
+
+    const budgetFill = document.getElementById('budgetFill');
+    const budgetStatus = document.getElementById('budgetStatus');
+
+    const goalsListEl = document.getElementById('goalsList');
+    const recurringListEl = document.getElementById('recurringList');
+
+    // Dashboard
+    const todayExpenseEl = document.getElementById('todayExpense');
+    const weekExpenseEl = document.getElementById('weekExpense');
+    const monthExpenseEl = document.getElementById('monthExpense');
+    const topCategoryEl = document.getElementById('topCategory');
+    const avgDailyExpenseEl = document.getElementById('avgDailyExpense');
+
+    // Assistant
+    const assistantTip = document.getElementById('assistantTip');
+
+    // مودال الإضافة/التعديل
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const txDescInput = document.getElementById('txDesc');
+    const txCategorySelect = document.getElementById('txCategory');
+    const txAmountInput = document.getElementById('txAmount');
+    const modalConfirm = document.getElementById('modalConfirm');
+    const modalCancel = document.getElementById('modalCancel');
+
+    const addIncomeBtn = document.getElementById('addIncomeBtn');
+    const addExpenseBtn = document.getElementById('addExpenseBtn');
+
+    // الإعدادات
+    const settingsModal = document.getElementById('settingsModal');
+    const settingsCurrency = document.getElementById('settingsCurrency');
+    const settingsBudget = document.getElementById('settingsBudget');
+    const settingsDarkMode = document.getElementById('settingsDarkMode');
+    const settingsCancel = document.getElementById('settingsCancel');
+    const settingsSave = document.getElementById('settingsSave');
+    const settingsToggle = document.getElementById('settingsToggle');
+    const clearAllDataBtn = document.getElementById('clearAllDataBtn');
+
+    const darkModeToggle = document.getElementById('darkModeToggle');
+
+    // التصدير والاستيراد
+    const exportExcelBtn = document.getElementById('exportExcelBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
+    const exportJsonBtn = document.getElementById('exportJsonBtn');
+    const importJsonBtn = document.getElementById('importJsonBtn');
+    const jsonFileInput = document.getElementById('jsonFileInput');
+
+    // أهداف الادخار
+    const addGoalBtn = document.getElementById('addGoalBtn');
+    const goalModal = document.getElementById('goalModal');
+    const goalModalTitle = document.getElementById('goalModalTitle');
+    const goalNameInput = document.getElementById('goalName');
+    const goalTargetInput = document.getElementById('goalTarget');
+    const goalSavedInput = document.getElementById('goalSaved');
+    const goalConfirm = document.getElementById('goalConfirm');
+    const goalCancel = document.getElementById('goalCancel');
+
+    // العمليات المتكررة
+    const addRecurringBtn = document.getElementById('addRecurringBtn');
+    const recurringModal = document.getElementById('recurringModal');
+    const recurringModalTitle = document.getElementById('recurringModalTitle');
+    const recDesc = document.getElementById('recDesc');
+    const recCategory = document.getElementById('recCategory');
+    const recAmount = document.getElementById('recAmount');
+    const recType = document.getElementById('recType');
+    const recFrequency = document.getElementById('recFrequency');
+    const recStartDate = document.getElementById('recStartDate');
+    const recurringConfirm = document.getElementById('recurringConfirm');
+    const recurringCancel = document.getElementById('recurringCancel');
+
+    // الرسوم البيانية
+    let pieChart = null;
+    let barChart = null;
+    let statsChart = null;
+
+    // ============================================================
+    // 3. تحميل وحفظ البيانات
+    // ============================================================
+    function loadFromStorage() {
+      const stored = localStorage.getItem('masrofy_transactions');
+      if (stored) {
+        try {
+          transactions = JSON.parse(stored);
+          transactions = transactions.filter(t => t && typeof t === 'object' && t.type && t.description !== undefined && typeof t.amount === 'number');
+          transactions = transactions.map(t => {
+            if (!t.category) t.category = '🎁 أخرى';
+            if (!t.date) t.date = new Date(t.id || Date.now()).toISOString();
+            return t;
+          });
+        } catch (_) { transactions = []; }
+      } else {
+        const now = Date.now();
+        transactions = [
+          { id: now - 3600000, type: 'income', description: 'راتب الشهر', category: '💼 راتب', amount: 12500, date: new Date(now - 3600000).toISOString() },
+          { id: now - 7200000, type: 'expense', description: 'إيجار', category: '🏠 فواتير', amount: 3200, date: new Date(now - 7200000).toISOString() },
+          { id: now - 10800000, type: 'expense', description: 'بقالة', category: '🛒 تسوق', amount: 870, date: new Date(now - 10800000).toISOString() },
+          { id: now - 14400000, type: 'income', description: 'عمل حر', category: '💵 عمل حر', amount: 2300, date: new Date(now - 14400000).toISOString() },
+          { id: now - 18000000, type: 'expense', description: 'مواصلات', category: '🚗 مواصلات', amount: 150, date: new Date(now - 18000000).toISOString() },
+        ];
+      }
+      transactions.sort((a,b) => b.id - a.id);
+
+      // أهداف الادخار
+      const goalsStored = localStorage.getItem('masrofy_goals');
+      if (goalsStored) {
+        try {
+          savingsGoals = JSON.parse(goalsStored);
+          savingsGoals = savingsGoals.filter(g => g && typeof g === 'object' && g.name && typeof g.target === 'number');
+        } catch (_) { savingsGoals = []; }
+      } else {
+        savingsGoals = [
+          { id: Date.now() - 100000, name: 'سيارة جديدة', target: 50000, saved: 12000 },
+          { id: Date.now() - 200000, name: 'رحلة صيفية', target: 15000, saved: 8000 },
+        ];
+      }
+
+      // العمليات المتكررة
+      const recurringStored = localStorage.getItem('masrofy_recurring');
+      if (recurringStored) {
+        try {
+          recurringItems = JSON.parse(recurringStored);
+          recurringItems = recurringItems.filter(r => r && typeof r === 'object' && r.description && r.amount && r.frequency);
+        } catch (_) { recurringItems = []; }
+      } else {
+        recurringItems = [
+          { id: Date.now() - 300000, description: 'راتب شهري', category: '💼 راتب', amount: 12000, type: 'income', frequency: 'monthly', startDate: new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0] },
+          { id: Date.now() - 400000, description: 'إيجار', category: '🏠 فواتير', amount: 3000, type: 'expense', frequency: 'monthly', startDate: new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0] },
+        ];
+      }
+    }
+
+    function saveToStorage() {
+      localStorage.setItem('masrofy_transactions', JSON.stringify(transactions));
+      localStorage.setItem('masrofy_goals', JSON.stringify(savingsGoals));
+      localStorage.setItem('masrofy_recurring', JSON.stringify(recurringItems));
+    }
+
+    function loadSettings() {
+      const saved = localStorage.getItem('masrofy_settings');
+      if (saved) {
+        try {
+          const settings = JSON.parse(saved);
+          currency = settings.currency || 'ج.م';
+          monthlyBudget = settings.monthlyBudget || 0;
+          darkMode = settings.darkMode || false;
+        } catch (_) {}
+      }
+      currencySymbolEl.textContent = currency;
+      settingsCurrency.value = currency;
+      settingsBudget.value = monthlyBudget;
+      settingsDarkMode.checked = darkMode;
+      if (darkMode) document.body.classList.add('dark-mode');
+      else document.body.classList.remove('dark-mode');
+    }
+
+    function saveSettings() {
+      const settings = { currency, monthlyBudget, darkMode };
+      localStorage.setItem('masrofy_settings', JSON.stringify(settings));
+    }
+
+    // ============================================================
+    // 4. دوال مساعدة
+    // ============================================================
+    function generateId() { return Date.now() + Math.floor(Math.random() * 1000); }
+
+    function formatDate(isoString) {
+      if (!isoString) return '';
+      const d = new Date(isoString);
+      return d.toLocaleDateString('ar-EG', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+             d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+      return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    function getDateRange(period) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let start, end = new Date(today);
+      switch(period) {
+        case 'daily': start = new Date(today); break;
+        case 'weekly': start = new Date(today); start.setDate(today.getDate() - 6); break;
+        case 'monthly': start = new Date(today.getFullYear(), today.getMonth(), 1); break;
+        case 'yearly': start = new Date(today.getFullYear(), 0, 1); break;
+        default: start = new Date(today);
+      }
+      return { start, end };
+    }
+
+    function getExpensesForPeriod(period) {
+      const { start, end } = getDateRange(period);
+      return transactions.filter(t => {
+        const d = new Date(t.date);
+        return t.type === 'expense' && d >= start && d <= end;
+      });
+    }
+
+    function getCategoryStats(expenses) {
+      const map = {};
+      expenses.forEach(e => {
+        const cat = e.category || '🎁 أخرى';
+        map[cat] = (map[cat] || 0) + e.amount;
+      });
+      return map;
+    }
+
+    // معالجة العمليات المتكررة
+    function processRecurring() {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let added = 0;
+      recurringItems.forEach(r => {
+        const start = new Date(r.startDate + 'T00:00:00');
+        if (start > today) return;
+        let nextDate = new Date(start);
+        let shouldAdd = false;
+        // نتحقق إذا كان اليوم هو يوم الإضافة بناءً على التكرار
+        switch(r.frequency) {
+          case 'daily':
+            // نضيف كل يوم إذا لم توجد عملية اليوم بنفس الوصف والمبلغ
+            break;
+          case 'weekly':
+            // نضيف كل أسبوع (كل 7 أيام)
+            break;
+          case 'monthly':
+            // نضيف كل شهر في نفس اليوم
+            break;
+          case 'yearly':
+            // نضيف كل سنة
+            break;
+        }
+        // نبحث عن آخر عملية مضافة من هذا النوع المتكرر
+        const lastAdded = transactions.filter(t => t.description === r.description && t.amount === r.amount && t.type === r.type)
+                                      .sort((a,b) => new Date(b.date) - new Date(a.date))[0];
+        let lastDate = lastAdded ? new Date(lastAdded.date) : null;
+        if (!lastDate) {
+          // لم تضاف من قبل، نضيفها إذا كان تاريخ البدء <= اليوم
+          if (start <= today) shouldAdd = true;
+        } else {
+          // نحسب الفرق بالأيام
+          const diffDays = Math.floor((today - lastDate) / (24*60*60*1000));
+          switch(r.frequency) {
+            case 'daily': if (diffDays >= 1) shouldAdd = true; break;
+            case 'weekly': if (diffDays >= 7) shouldAdd = true; break;
+            case 'monthly': if (diffDays >= 28) shouldAdd = true; break; // تقريب شهري
+            case 'yearly': if (diffDays >= 365) shouldAdd = true; break;
+          }
+        }
+        if (shouldAdd) {
+          const newTx = {
+            id: generateId(),
+            type: r.type,
+            description: r.description + ' (متكرر)',
+            category: r.category || '🎁 أخرى',
+            amount: r.amount,
+            date: today.toISOString()
+          };
+          transactions.unshift(newTx);
+          added++;
+        }
+      });
+      if (added > 0) {
+        saveToStorage();
+        render();
+        // إشعار
+        if (Notification.permission === 'granted') {
+          new Notification('مصروفي', { body: `تم إضافة ${added} عملية متكررة تلقائياً.` });
+        }
+      }
+    }
+
+    // طلب إذن الإشعارات
+    function requestNotificationPermission() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    }
+
+    // ============================================================
+    // 5. عرض (Render) – تحديث الواجهة
+    // ============================================================
+    function render() {
+      // تحديث الأرقام الكلية
+      let totalIncome = 0, totalExpense = 0;
+      transactions.forEach(t => {
+        if (t.type === 'income') totalIncome += t.amount;
+        else totalExpense += t.amount;
+      });
+      const balance = totalIncome - totalExpense;
+      balanceEl.textContent = balance.toFixed(2);
+      totalIncomeEl.textContent = totalIncome.toFixed(2);
+      totalExpenseEl.textContent = totalExpense.toFixed(2);
+      currencySymbolEl.textContent = currency;
+
+      // الميزانية
+      const currentMonthExp = getExpensesForPeriod('monthly').reduce((s, e) => s + e.amount, 0);
+      let percent = 0;
+      if (monthlyBudget > 0) {
+        percent = Math.min((currentMonthExp / monthlyBudget) * 100, 100);
+      }
+      budgetFill.style.width = percent + '%';
+      budgetStatus.textContent = percent.toFixed(0) + '%';
+      budgetFill.classList.remove('success', 'warning', 'danger');
+      if (percent <= 70) budgetFill.classList.add('success');
+      else if (percent <= 90) budgetFill.classList.add('warning');
+      else budgetFill.classList.add('danger');
+
+      // لوحة التحكم
+      const todayExp = getExpensesForPeriod('daily').reduce((s, e) => s + e.amount, 0);
+      const weekExp = getExpensesForPeriod('weekly').reduce((s, e) => s + e.amount, 0);
+      const monthExp = getExpensesForPeriod('monthly').reduce((s, e) => s + e.amount, 0);
+      todayExpenseEl.textContent = todayExp.toFixed(2) + ' ' + currency;
+      weekExpenseEl.textContent = weekExp.toFixed(2) + ' ' + currency;
+      monthExpenseEl.textContent = monthExp.toFixed(2) + ' ' + currency;
+
+      // أعلى تصنيف صرف
+      const monthExpenses = getExpensesForPeriod('monthly');
+      const catStats = getCategoryStats(monthExpenses);
+      let topCat = 'لا يوجد';
+      let topVal = 0;
+      for (const [cat, val] of Object.entries(catStats)) {
+        if (val > topVal) { topVal = val; topCat = cat; }
+      }
+      topCategoryEl.textContent = topCat + (topVal > 0 ? ' (' + topVal.toFixed(2) + ')' : '');
+
+      // متوسط الصرف اليومي (الشهر الحالي)
+      const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
+      const avgDaily = monthExp / daysInMonth;
+      avgDailyExpenseEl.textContent = avgDaily.toFixed(2) + ' ' + currency;
+
+      // المساعد المالي
+      generateAssistantTip(catStats, monthExp, currentMonthExp);
+
+      // الفلتر والبحث
+      const filterCat = categoryFilter.value;
+      const searchTerm = searchInput.value.trim().toLowerCase();
+      let filtered = transactions;
+      if (filterCat !== 'all') {
+        filtered = filtered.filter(t => t.category === filterCat);
+      }
+      if (searchTerm !== '') {
+        filtered = filtered.filter(t =>
+          t.description.toLowerCase().includes(searchTerm) ||
+          t.category.toLowerCase().includes(searchTerm)
+        );
+      }
+
+      // عرض القائمة
+      txListEl.innerHTML = '';
+      if (filtered.length === 0) {
+        txListEl.innerHTML = '<li class="empty-state">📭 لا توجد معاملات</li>';
+        txCountEl.textContent = '0';
+      } else {
+        txCountEl.textContent = filtered.length;
+        filtered.slice(0, 20).forEach(t => {
+          const li = document.createElement('li');
+          const isIncome = t.type === 'income';
+          const icon = isIncome ? '📈' : '📉';
+          const iconClass = isIncome ? 'income' : 'expense';
+          const amountClass = isIncome ? 'income' : 'expense';
+          const sign = isIncome ? '' : '-';
+          const categoryEmoji = t.category || '🎁 أخرى';
+
+          li.innerHTML = `
+            <div class="tx-left">
+              <div class="tx-icon ${iconClass}">${icon}</div>
+              <div class="tx-desc-group">
+                <span class="tx-desc">${escapeHtml(t.description || 'بدون وصف')}</span>
+                <span class="tx-meta">
+                  <span>${formatDate(t.date)}</span>
+                  <span class="category">${escapeHtml(categoryEmoji)}</span>
+                </span>
+              </div>
+            </div>
+            <span class="tx-amount ${amountClass}">${sign}${t.amount.toFixed(2)} ${currency}</span>
+            <div class="tx-actions">
+              <button class="tx-edit" data-id="${t.id}" title="تعديل">✏️</button>
+              <button class="tx-delete" data-id="${t.id}" title="حذف">🗑️</button>
+            </div>
+          `;
+          txListEl.appendChild(li);
+        });
+      }
+
+      // أحداث الحذف والتعديل
+      document.querySelectorAll('.tx-delete').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          if (id && confirm('هل تريد حذف هذه المعاملة؟')) {
+            transactions = transactions.filter(t => t.id !== id);
+            saveToStorage();
+            render();
+            updateCharts();
+          }
+        });
+      });
+
+      document.querySelectorAll('.tx-edit').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          const tx = transactions.find(t => t.id === id);
+          if (tx) {
+            openModal(tx.type, tx);
+          }
+        });
+      });
+
+      // أهداف الادخار
+      renderGoals();
+      // العمليات المتكررة
+      renderRecurring();
+
+      // تحديث الرسوم البيانية
+      updateCharts();
+      updateStatsChart('daily');
+    }
+
+    // ============================================================
+    // 6. المساعد المالي
+    // ============================================================
+    function generateAssistantTip(catStats, monthExp, currentMonthExp) {
+      let tip = '';
+      const total = monthExp;
+      if (total === 0) {
+        tip = 'لم تسجل أي مصروفات هذا الشهر. استمر في التوفير!';
+      } else {
+        // نبحث عن أكبر تصنيف
+        let maxCat = '', maxVal = 0;
+        for (const [cat, val] of Object.entries(catStats)) {
+          if (val > maxVal) { maxVal = val; maxCat = cat; }
+        }
+        const percent = ((maxVal / total) * 100).toFixed(0);
+        if (maxCat && percent > 20) {
+          tip = `أنفقت ${percent}% من مصروفاتك على ${maxCat}. `;
+          if (maxCat === '🍔 أكل') tip += 'حاول الطهي في المنزل لتوفير المزيد.';
+          else if (maxCat === '🚗 مواصلات') tip += 'فكر في استخدام وسائل النقل العامة.';
+          else if (maxCat === '🛒 تسوق') tip += 'خطط لقائمة المشتريات قبل التسوق.';
+          else if (maxCat === '🏠 فواتير') tip += 'راجع فواتيرك وابحث عن طرق لتقليل الاستهلاك.';
+          else tip += 'حاول تقليل المصروفات غير الضرورية.';
+        } else {
+          tip = 'مصروفاتك موزعة بشكل جيد. استمر في التخطيط المالي الذكي.';
+        }
+        // إضافة نسبة الميزانية
+        if (monthlyBudget > 0 && currentMonthExp > 0) {
+          const budgetPercent = ((currentMonthExp / monthlyBudget) * 100).toFixed(0);
+          if (budgetPercent > 80) tip += ' 🔔 تجاوزت 80% من ميزانيتك الشهرية!';
+        }
+      }
+      assistantTip.textContent = tip;
+    }
+
+    // ============================================================
+    // 7. أهداف الادخار
+    // ============================================================
+    function renderGoals() {
+      if (savingsGoals.length === 0) {
+        goalsListEl.innerHTML = '<div style="color:#6b8a9f; font-size:13px; padding:8px 0;">لا توجد أهداف ادخار حالياً</div>';
+        return;
+      }
+      let html = '';
+      savingsGoals.forEach(g => {
+        const progress = g.target > 0 ? Math.min((g.saved / g.target) * 100, 100) : 0;
+        html += `
+          <div class="goal-item" data-id="${g.id}">
+            <div class="goal-row">
+              <span class="goal-name">${escapeHtml(g.name)}</span>
+              <span class="goal-amount">${g.saved.toFixed(2)} / ${g.target.toFixed(2)} ${currency}</span>
+            </div>
+            <div class="goal-bar">
+              <div class="goal-fill" style="width:${progress}%"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+              <span style="font-size:11px; color:#6b8a9f;">${progress.toFixed(0)}%</span>
+              <div class="goal-actions">
+                <button class="goal-edit" data-id="${g.id}" title="تعديل">✏️</button>
+                <button class="goal-delete" data-id="${g.id}" title="حذف">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      goalsListEl.innerHTML = html;
+
+      document.querySelectorAll('.goal-delete').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          if (id && confirm('هل تريد حذف هذا الهدف؟')) {
+            savingsGoals = savingsGoals.filter(g => g.id !== id);
+            saveToStorage();
+            render();
+          }
+        });
+      });
+
+      document.querySelectorAll('.goal-edit').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          const goal = savingsGoals.find(g => g.id === id);
+          if (goal) openGoalModal(goal);
+        });
+      });
+    }
+
+    function openGoalModal(goal = null) {
+      if (goal) {
+        editingGoalId = goal.id;
+        goalModalTitle.textContent = 'تعديل هدف ادخار';
+        goalNameInput.value = goal.name;
+        goalTargetInput.value = goal.target;
+        goalSavedInput.value = goal.saved;
+      } else {
+        editingGoalId = null;
+        goalModalTitle.textContent = 'إضافة هدف ادخار';
+        goalNameInput.value = '';
+        goalTargetInput.value = '';
+        goalSavedInput.value = '';
+      }
+      goalModal.classList.add('open');
+      goalNameInput.focus();
+    }
+
+    function closeGoalModal() {
+      goalModal.classList.remove('open');
+      editingGoalId = null;
+    }
+
+    function confirmGoal() {
+      const name = goalNameInput.value.trim();
+      const target = parseFloat(goalTargetInput.value);
+      const saved = parseFloat(goalSavedInput.value) || 0;
+      if (!name) { alert('الرجاء كتابة اسم الهدف'); goalNameInput.focus(); return; }
+      if (!target || target <= 0) { alert('الرجاء إدخال مبلغ مستهدف صحيح'); goalTargetInput.focus(); return; }
+      if (saved < 0) { alert('المبلغ المدخر لا يمكن أن يكون سالباً'); goalSavedInput.focus(); return; }
+
+      if (editingGoalId !== null) {
+        const index = savingsGoals.findIndex(g => g.id === editingGoalId);
+        if (index !== -1) {
+          savingsGoals[index].name = name;
+          savingsGoals[index].target = target;
+          savingsGoals[index].saved = saved;
+        }
+      } else {
+        savingsGoals.push({ id: generateId(), name, target, saved });
+      }
+      saveToStorage();
+      render();
+      closeGoalModal();
+    }
+
+    // ============================================================
+    // 8. العمليات المتكررة
+    // ============================================================
+    function renderRecurring() {
+      if (recurringItems.length === 0) {
+        recurringListEl.innerHTML = '<div style="color:#6b8a9f; font-size:13px; padding:8px 0;">لا توجد عمليات متكررة</div>';
+        return;
+      }
+      let html = '';
+      recurringItems.forEach(r => {
+        const typeLabel = r.type === 'income' ? 'دخل' : 'مصروف';
+        const freqMap = { daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري', yearly: 'سنوي' };
+        html += `
+          <div class="recurring-item" data-id="${r.id}">
+            <div class="info">
+              <span class="title">${escapeHtml(r.description)}</span>
+              <span class="detail">${r.amount.toFixed(2)} ${currency} · ${typeLabel} · ${freqMap[r.frequency] || r.frequency}</span>
+            </div>
+            <div class="actions">
+              <button class="rec-edit" data-id="${r.id}" title="تعديل">✏️</button>
+              <button class="rec-delete" data-id="${r.id}" title="حذف">🗑️</button>
+            </div>
+          </div>
+        `;
+      });
+      recurringListEl.innerHTML = html;
+
+      document.querySelectorAll('.rec-delete').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          if (id && confirm('هل تريد حذف هذه العملية المتكررة؟')) {
+            recurringItems = recurringItems.filter(r => r.id !== id);
+            saveToStorage();
+            render();
+          }
+        });
+      });
+
+      document.querySelectorAll('.rec-edit').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const id = Number(this.dataset.id);
+          const rec = recurringItems.find(r => r.id === id);
+          if (rec) openRecurringModal(rec);
+        });
+      });
+    }
+
+    function openRecurringModal(rec = null) {
+      if (rec) {
+        editingRecurringId = rec.id;
+        recurringModalTitle.textContent = 'تعديل عملية متكررة';
+        recDesc.value = rec.description;
+        recCategory.value = rec.category || '🎁 أخرى';
+        recAmount.value = rec.amount;
+        recType.value = rec.type;
+        recFrequency.value = rec.frequency;
+        recStartDate.value = rec.startDate || new Date().toISOString().split('T')[0];
+      } else {
+        editingRecurringId = null;
+        recurringModalTitle.textContent = 'إضافة عملية متكررة';
+        recDesc.value = '';
+        recCategory.value = '🎁 أخرى';
+        recAmount.value = '';
+        recType.value = 'expense';
+        recFrequency.value = 'monthly';
+        recStartDate.value = new Date().toISOString().split('T')[0];
+      }
+      recurringModal.classList.add('open');
+      recDesc.focus();
+    }
+
+    function closeRecurringModal() {
+      recurringModal.classList.remove('open');
+      editingRecurringId = null;
+    }
+
+    function confirmRecurring() {
+      const description = recDesc.value.trim();
+      const category = recCategory.value;
+      const amount = parseFloat(recAmount.value);
+      const type = recType.value;
+      const frequency = recFrequency.value;
+      const startDate = recStartDate.value;
+      if (!description) { alert('الرجاء كتابة وصف'); recDesc.focus(); return; }
+      if (!amount || amount <= 0) { alert('الرجاء إدخال مبلغ صحيح'); recAmount.focus(); return; }
+      if (!startDate) { alert('الرجاء اختيار تاريخ البدء'); recStartDate.focus(); return; }
+
+      if (editingRecurringId !== null) {
+        const index = recurringItems.findIndex(r => r.id === editingRecurringId);
+        if (index !== -1) {
+          recurringItems[index].description = description;
+          recurringItems[index].category = category;
+          recurringItems[index].amount = amount;
+          recurringItems[index].type = type;
+          recurringItems[index].frequency = frequency;
+          recurringItems[index].startDate = startDate;
+        }
+      } else {
+        recurringItems.push({
+          id: generateId(),
+          description,
+          category,
+          amount,
+          type,
+          frequency,
+          startDate
+        });
+      }
+      saveToStorage();
+      render();
+      closeRecurringModal();
+    }
+
+    // ============================================================
+    // 9. الرسوم البيانية الأساسية
+    // ============================================================
+    function updateCharts() {
+      const expenses = transactions.filter(t => t.type === 'expense');
+      const categories = ['🍔 أكل', '🚗 مواصلات', '🛒 تسوق', '🏠 فواتير', '💼 راتب', '💵 عمل حر', '🎁 أخرى'];
+      const catMap = {};
+      categories.forEach(c => catMap[c] = 0);
+      expenses.forEach(t => {
+        const cat = t.category || '🎁 أخرى';
+        if (catMap[cat] !== undefined) catMap[cat] += t.amount;
+        else catMap['🎁 أخرى'] += t.amount;
+      });
+      const labels = categories.filter(c => catMap[c] > 0);
+      const data = labels.map(c => catMap[c]);
+      const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#C9CBCF'];
+
+      const pieCtx = document.getElementById('pieChart').getContext('2d');
+      if (pieChart) pieChart.destroy();
+      pieChart = new Chart(pieCtx, {
+        type: 'pie',
+        data: { labels, datasets: [{ data, backgroundColor: colors.slice(0, labels.length), borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+      });
+
+      const totalInc = transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const totalExp = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: { labels: ['الدخل', 'المصروف'], datasets: [{ label: 'المبلغ', data: [totalInc, totalExp], backgroundColor: ['#7bde9b', '#fba6a6'], borderRadius: 8 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } } } }
+      });
+    }
+
+    // ============================================================
+    // 10. الإحصائيات المتقدمة
+    // ============================================================
+    let statsPeriod = 'daily';
+    function updateStatsChart(period) {
+      statsPeriod = period || statsPeriod;
+      const { start, end } = getDateRange(statsPeriod);
+      // تجميع البيانات حسب الأيام (أو الأسابيع أو الأشهر)
+      const filtered = transactions.filter(t => {
+        const d = new Date(t.date);
+        return d >= start && d <= end;
+      });
+
+      // تجميع حسب اليوم
+      const grouped = {};
+      filtered.forEach(t => {
+        const d = new Date(t.date);
+        const key = d.toISOString().split('T')[0];
+        if (!grouped[key]) grouped[key] = { income: 0, expense: 0 };
+        if (t.type === 'income') grouped[key].income += t.amount;
+        else grouped[key].expense += t.amount;
+      });
+
+      const sortedKeys = Object.keys(grouped).sort();
+      const labels = sortedKeys;
+      const incomeData = labels.map(k => grouped[k].income);
+      const expenseData = labels.map(k => grouped[k].expense);
+
+      const ctx = document.getElementById('statsChart').getContext('2d');
+      if (statsChart) statsChart.destroy();
+      statsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'دخل', data: incomeData, backgroundColor: 'rgba(123, 222, 155, 0.7)', borderColor: '#7bde9b', borderWidth: 1 },
+            { label: 'مصروف', data: expenseData, backgroundColor: 'rgba(251, 166, 166, 0.7)', borderColor: '#fba6a6', borderWidth: 1 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { maxRotation: 45, font: { size: 9 } } },
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } }
+          }
+        }
+      });
+    }
+
+    // ============================================================
+    // 11. مودال الإضافة / التعديل
+    // ============================================================
+    function openModal(type, existingTx = null) {
+      currentType = type;
+      if (existingTx) {
+        editingId = existingTx.id;
+        modalTitle.textContent = 'تعديل ' + (type === 'income' ? 'دخل' : 'مصروف');
+        txDescInput.value = existingTx.description;
+        txCategorySelect.value = existingTx.category || '🎁 أخرى';
+        txAmountInput.value = existingTx.amount;
+      } else {
+        editingId = null;
+        modalTitle.textContent = type === 'income' ? 'إضافة دخل' : 'إضافة مصروف';
+        txDescInput.value = '';
+        txCategorySelect.value = '🎁 أخرى';
+        txAmountInput.value = '';
+      }
+      modalOverlay.classList.add('open');
+      txDescInput.focus();
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove('open');
+      editingId = null;
+    }
+
+    function confirmAddOrEdit() {
+      const description = txDescInput.value.trim();
+      const category = txCategorySelect.value;
+      const amount = parseFloat(txAmountInput.value);
+      if (!description) { alert('الرجاء كتابة وصف'); txDescInput.focus(); return; }
+      if (!amount || amount <= 0) { alert('الرجاء إدخال مبلغ صحيح'); txAmountInput.focus(); return; }
+
+      if (editingId !== null) {
+        const index = transactions.findIndex(t => t.id === editingId);
+        if (index !== -1) {
+          transactions[index].description = description;
+          transactions[index].category = category;
+          transactions[index].amount = amount;
+        }
+      } else {
+        transactions.unshift({ id: generateId(), type: currentType, description, category, amount, date: new Date().toISOString() });
+      }
+      saveToStorage();
+      render();
+      closeModal();
+    }
+
+    // ============================================================
+    // 12. الإعدادات
+    // ============================================================
+    function openSettings() {
+      settingsCurrency.value = currency;
+      settingsBudget.value = monthlyBudget;
+      settingsDarkMode.checked = darkMode;
+      settingsModal.classList.add('open');
+    }
+
+    function closeSettings() {
+      settingsModal.classList.remove('open');
+    }
+
+    function saveSettingsFromModal() {
+      currency = settingsCurrency.value;
+      monthlyBudget = parseFloat(settingsBudget.value) || 0;
+      darkMode = settingsDarkMode.checked;
+      if (darkMode) document.body.classList.add('dark-mode');
+      else document.body.classList.remove('dark-mode');
+      currencySymbolEl.textContent = currency;
+      saveSettings();
+      render();
+      closeSettings();
+    }
+
+    // ============================================================
+    // 13. التصدير والاستيراد
+    // ============================================================
+    function exportExcel() {
+      const data = transactions.map(t => ({
+        'التاريخ': formatDate(t.date),
+        'النوع': t.type === 'income' ? 'دخل' : 'مصروف',
+        'التصنيف': t.category || '🎁 أخرى',
+        'الوصف': t.description,
+        'المبلغ': t.amount,
+        'العملة': currency
+      }));
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'المعاملات');
+      XLSX.writeFile(wb, 'مصروفي_المعاملات.xlsx');
+    }
+
+    function exportPdf() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p', 'pt', 'a4');
+      doc.setFont('helvetica');
+      doc.setFontSize(18);
+      doc.text('تقرير مصروفي - المعاملات', 40, 40);
+      const rows = transactions.slice(0, 30).map(t => [
+        formatDate(t.date),
+        t.type === 'income' ? 'دخل' : 'مصروف',
+        t.category || '🎁 أخرى',
+        t.description,
+        t.amount.toFixed(2) + ' ' + currency
+      ]);
+      doc.autoTable({
+        head: [['التاريخ', 'النوع', 'التصنيف', 'الوصف', 'المبلغ']],
+        body: rows,
+        startY: 60,
+        styles: { font: 'helvetica', fontSize: 9 },
+        headStyles: { fillColor: [41, 128, 185], textColor: 255 }
+      });
+      doc.save('مصروفي_المعاملات.pdf');
+    }
+
+    function exportJson() {
+      const data = JSON.stringify({ transactions, savingsGoals, recurringItems, settings: { currency, monthlyBudget, darkMode } }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'مصروفي_نسخة_احتياطية.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJson(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.transactions && Array.isArray(imported.transactions)) {
+            if (confirm('سيتم استبدال جميع البيانات الحالية. هل تريد المتابعة؟')) {
+              transactions = imported.transactions.map(t => {
+                if (!t.category) t.category = '🎁 أخرى';
+                if (!t.date) t.date = new Date(t.id || Date.now()).toISOString();
+                return t;
+              });
+              transactions.sort((a,b) => b.id - a.id);
+              if (imported.savingsGoals) savingsGoals = imported.savingsGoals;
+              if (imported.recurringItems) recurringItems = imported.recurringItems;
+              if (imported.settings) {
+                currency = imported.settings.currency || 'ج.م';
+                monthlyBudget = imported.settings.monthlyBudget || 0;
+                darkMode = imported.settings.darkMode || false;
+                saveSettings();
+              }
+              saveToStorage();
+              render();
+              alert('تم استيراد البيانات بنجاح.');
+            }
+          } else {
+            alert('الملف لا يحتوي على بيانات صالحة.');
+          }
+        } catch (err) {
+          alert('خطأ في قراءة الملف: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ============================================================
+    // 14. ربط الأحداث
+    // ============================================================
+    addIncomeBtn.addEventListener('click', () => openModal('income'));
+    addExpenseBtn.addEventListener('click', () => openModal('expense'));
+
+    modalConfirm.addEventListener('click', confirmAddOrEdit);
+    modalCancel.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+    txDescInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') txAmountInput.focus(); });
+    txAmountInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmAddOrEdit(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalOverlay.classList.contains('open')) closeModal(); });
+
+    categoryFilter.addEventListener('change', render);
+    searchInput.addEventListener('input', render);
+
+    settingsToggle.addEventListener('click', openSettings);
+    settingsCancel.addEventListener('click', closeSettings);
+    settingsSave.addEventListener('click', saveSettingsFromModal);
+    settingsModal.addEventListener('click', function(e) { if (e.target === this) closeSettings(); });
+
+    clearAllDataBtn.addEventListener('click', function() {
+      if (confirm('حذف جميع البيانات؟')) {
+        transactions = []; savingsGoals = []; recurringItems = [];
+        saveToStorage();
+        render();
+        alert('تم الحذف.');
+      }
+    });
+
+    darkModeToggle.addEventListener('click', function() {
+      darkMode = !darkMode;
+      if (darkMode) document.body.classList.add('dark-mode');
+      else document.body.classList.remove('dark-mode');
+      settingsDarkMode.checked = darkMode;
+      saveSettings();
+    });
+
+    exportExcelBtn.addEventListener('click', exportExcel);
+    exportPdfBtn.addEventListener('click', exportPdf);
+    exportJsonBtn.addEventListener('click', exportJson);
+    importJsonBtn.addEventListener('click', () => jsonFileInput.click());
+    jsonFileInput.addEventListener('change', function(e) {
+      if (this.files && this.files.length > 0) {
+        importJson(this.files[0]);
+        this.value = '';
+      }
+    });
+
+    addGoalBtn.addEventListener('click', () => openGoalModal());
+    goalConfirm.addEventListener('click', confirmGoal);
+    goalCancel.addEventListener('click', closeGoalModal);
+    goalModal.addEventListener('click', function(e) { if (e.target === this) closeGoalModal(); });
+    goalNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goalTargetInput.focus(); });
+    goalTargetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goalSavedInput.focus(); });
+    goalSavedInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmGoal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && goalModal.classList.contains('open')) closeGoalModal(); });
+
+    addRecurringBtn.addEventListener('click', () => openRecurringModal());
+    recurringConfirm.addEventListener('click', confirmRecurring);
+    recurringCancel.addEventListener('click', closeRecurringModal);
+    recurringModal.addEventListener('click', function(e) { if (e.target === this) closeRecurringModal(); });
+    recDesc.addEventListener('keydown', (e) => { if (e.key === 'Enter') recAmount.focus(); });
+    recAmount.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmRecurring(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && recurringModal.classList.contains('open')) closeRecurringModal(); });
+
+    // تبويبات الإحصائيات
+    document.querySelectorAll('#statsTabs button').forEach(btn => {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('#statsTabs button').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const period = this.dataset.period;
+        updateStatsChart(period);
+      });
+    });
+
+    // ============================================================
+    // 15. التهيئة
+    // ============================================================
+    loadSettings();
+    loadFromStorage();
+    requestNotificationPermission();
+    // معالجة العمليات المتكررة
+    processRecurring();
+    render();
+
+    // جدولة فحص العمليات المتكررة كل دقيقة (للتحديث التلقائي)
+    setInterval(() => {
+      processRecurring();
+    }, 60000);
+
+    window.addEventListener('beforeunload', function() {
+      saveSettings();
+    });
+
+  })();
+</script>
+</body>
+</html>
